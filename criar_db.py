@@ -1,13 +1,15 @@
-from langchain_community.document_loaders import PyPDFLoader
-from langchain.text_splitter import RecursiveCharacterTextSplitter
+from langchain_community.document_loaders import PyPDFDirectoryLoader
+from langchain_text_splitters import RecursiveCharacterTextSplitter
+from langchain_chroma.vectorstores import Chroma
 from langchain_openai import OpenAIEmbeddings
-from langchain_chroma import Chroma
 from dotenv import load_dotenv
 import os
 
 load_dotenv()
 
-pastaLocal = "local"
+print("Chave carregada:", os.getenv("OPENAI_API_KEY"))
+
+pastaLocal = "base"
 
 def criar_db():
     #Passo a passo para criacao do banco:
@@ -17,6 +19,27 @@ def criar_db():
     
     documentos = carregarDocumentos()
     chunks = dividirChunks(documentos)
-    vetorizar = vetorizarChunks(chunks)
+    vetorizarChunks(chunks)
 
 def carregarDocumentos():
+    carregador = PyPDFDirectoryLoader(pastaLocal)
+    documentos = carregador.load()
+    return documentos
+
+def dividirChunks(documentos):
+    separador_documento = RecursiveCharacterTextSplitter(
+        chunk_size=2000,
+        chunk_overlap=500,
+        length_function=len,
+        add_start_index=True #Verifica a distancia e o tamanho entre os chunks que foram buscados
+    )
+    chunks = separador_documento.split_documents(documentos)
+    print(len(chunks))
+    return chunks
+
+def vetorizarChunks(chunks):
+    database = Chroma.from_documents(chunks, OpenAIEmbeddings(), persist_directory="database")
+    print("Banco de dados criado")
+
+if __name__ == "__main__":
+    criar_db()
